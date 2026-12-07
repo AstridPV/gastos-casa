@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alquiler y servicios</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#22201c;--muted:#6f6a60;--line:#e3ded3;--accent:#c96a5a;--accent-soft:#f6dcd6;--sun:#fbedc4;--ok:#3f8f5b;--ok-soft:#dcefe2;}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+header{padding:28px 20px 8px;max-width:1000px;margin:auto}
+h1{margin:0;font-size:1.6rem}
+header p{margin:4px 0 0;color:var(--muted)}
+main{max-width:1000px;margin:auto;padding:12px 20px 60px;display:grid;gap:16px;grid-template-columns:1fr 1fr}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+section.full{grid-column:1/-1}
+h2{font-size:1rem;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+input[type=text],input[type=number],input[type=month]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);width:100%}
+input[type=number]{text-align:right}
+input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{font-weight:600;text-align:left;color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;padding:6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.center{text-align:center}
+.btn{font:inherit;font-size:.88rem;padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#faf8f3}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(.95)}
+.btn.small{padding:3px 9px;font-size:.8rem}
+.icon{border:none;background:none;cursor:pointer;color:var(--muted);font-size:1.05rem;padding:2px 6px}
+.icon:hover{color:var(--accent)}
+.total-row td{font-weight:700;background:var(--sun)}
+.warn{color:#a4462f;font-size:.85rem;margin-top:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}
+.card{border:1px solid #cfc8b8;border-radius:8px;overflow:hidden;background:#fff}
+.card h3{margin:0;padding:7px 12px;background:var(--accent-soft);font-size:.95rem;text-align:center;letter-spacing:.04em}
+.card.paid h3{background:var(--ok-soft)}
+.card td{font-size:.88rem}
+.card .total-row td{background:#fff;border-top:1px solid #cfc8b8}
+.card .foot{padding:7px 10px;display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--muted);gap:6px}
+.badge{font-size:.72rem;padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:600}
+.badge.pend{background:var(--accent-soft);color:#a4462f}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hint{font-size:.8rem;color:var(--muted);margin-top:8px}
+.empty{color:var(--muted);font-size:.9rem;padding:8px 0}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:8px;font-size:.88rem;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+@media print{.no-print,.btn,.icon,.foot{display:none!important}body{background:#fff}main{display:block}section{border:none;padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Alquiler y servicios</h1>
+  <p>Llena los montos del mes y la página calcula cuánto le toca a cada uno.</p>
+</header>
+
+<main>
+  <section>
+    <h2>Mes y alquiler</h2>
+    <label class="field">Mes
+      <input type="month" id="month">
+    </label>
+    <label class="field">Alquiler total del mes (S/)
+      <input type="number" id="rent" step="0.01" min="0" inputmode="decimal">
+    </label>
+    <div id="monthNote" class="hint"></div>
+  </section>
+
+  <section>
+    <h2>Servicios <button class="btn small" id="addService">+ Agregar</button></h2>
+    <table>
+      <thead><tr><th>Concepto</th><th class="num">Monto (S/)</th><th></th></tr></thead>
+      <tbody id="servicesBody"></tbody>
+      <tfoot><tr class="total-row"><td>Total</td><td class="num" id="servTotal"></td><td></td></tr></tfoot>
+    </table>
+  </section>
+
+  <section class="full">
+    <h2>Personas <button class="btn small" id="addPerson">+ Agregar</button></h2>
+    <table>
+      <thead><tr><th>Nombre</th><th class="num">% del alquiler</th><th class="center">Paga servicios</th><th></th></tr></thead>
+      <tbody id="peopleBody"></tbody>
+    </table>
+    <div class="hint">Quien no paga alquiler va con 0 %. Los servicios se dividen en partes iguales entre quienes tienen marcado "Paga servicios".</div>
+    <div id="pctWarn" class="warn"></div>
+  </section>
+
+  <section class="full">
+    <h2><span id="resultTitle">Resultado</span></h2>
+    <table>
+      <thead><tr><th>Persona</th><th class="num">Alquiler</th><th class="num">Servicios</th><th class="num">Total</th><th class="center">Pagado</th></tr></thead>
+      <tbody id="resultBody"></tbody>
+      <tfoot id="resultFoot"></tfoot>
+    </table>
+    <div id="servNote" class="hint"></div>
+    <div class="cards" id="cards"></div>
+    <div class="actions no-print">
+      <button class="btn primary" id="saveMonth">Guardar mes en historial</button>
+      <button class="btn" id="copyExcel">Copiar tabla para Excel</button>
+      <button class="btn" id="newMonth">Empezar mes siguiente</button>
+      <button class="btn" onclick="window.print()">Imprimir</button>
+    </div>
+  </section>
+
+  <section class="full no-print">
+    <h2>Historial</h2>
+    <div id="history"></div>
+    <div class="actions">
+      <button class="btn" id="exportBtn">Exportar respaldo (.json)</button>
+      <button class="btn" id="importBtn">Importar respaldo</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="hint">El historial se guarda en este navegador. Para no perderlo, o para verlo en otro dispositivo, exporta un respaldo de vez en cuando y luego impórtalo.</div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_HIST = 'alq_historial_v1';
+const LS_DRAFT = 'alq_borrador_v1';
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const fmt = n => 'S/ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtExcel = n => (Number(n) || 0).toFixed(2).replace('.', ',');
+
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+
+function thisMonth() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function nextMonth(m) { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function monthLabel(m) {
+  if (!m) return '';
+  const [y, mo] = m.split('-').map(Number);
+  const s = new Date(y, mo - 1, 1).toLocaleDateString('es-PE', { month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+const DEFAULT = {
+  month: thisMonth(),
+  rent: 1300,
+  people: [
+    { name: 'Yani', pct: 50, services: true, paid: false },
+    { name: 'Ifi', pct: 25, services: true, paid: false },
+    { name: 'Remigio', pct: 25, services: true, paid: false },
+    { name: 'Jhimy', pct: 0, services: true, paid: false }
+  ],
+  services: [
+    { name: 'Agua', amount: '' },
+    { name: 'Gas', amount: '' },
+    { name: 'Luz', amount: '' },
+    { name: 'Internet', amount: 89.9 }
+  ]
+};
+
+let state = load(LS_DRAFT, null) || clone(DEFAULT);
+let hist = load(LS_HIST, {});
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+function compute() {
+  const rent = num(state.rent);
+  const servTotal = r2(state.services.reduce((a, s) => a + num(s.amount), 0));
+  const n = state.people.filter(p => p.services).length;
+  const servShare = n ? r2(servTotal / n) : 0;
+  const pctSum = r2(state.people.reduce((a, p) => a + num(p.pct), 0));
+  const rows = state.people.map(p => {
+    const alq = r2(rent * num(p.pct) / 100);
+    const ser = p.services ? servShare : 0;
+    return { ...p, alq, ser, total: r2(alq + ser) };
+  });
+  const sum = k => r2(rows.reduce((a, r) => a + r[k], 0));
+  return { rent, servTotal, n, servShare, pctSum, rows, sumAlq: sum('alq'), sumSer: sum('ser'), grand: sum('total') };
+}
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k in e) e[k] = v; else e.setAttribute(k, v);
+  }
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function renderInputs() {
+  $('month').value = state.month || '';
+  $('rent').value = state.rent;
+  renderServices();
+  renderPeople();
+}
+
+function renderServices() {
+  const body = $('servicesBody'); body.innerHTML = '';
+  state.services.forEach((s, i) => {
+    const tr = el('tr');
+    const td1 = el('td'); td1.append(el('input', { type: 'text', value: s.name, 'data-list': 'services', 'data-i': i, 'data-k': 'name' }));
+    const td2 = el('td'); td2.append(el('input', { type: 'number', step: '0.01', min: '0', inputMode: 'decimal', value: s.amount, 'data-list': 'services', 'data-i': i, 'data-k': 'amount' }));
+    const td3 = el('td', { class: 'center' }); td3.append(el('button', { class: 'icon', title: 'Quitar', 'data-del': 'services', 'data-i': i }, '✕'));
+    tr.append(td1, td2, td3); body.append(tr);
+  });
+}
+
+function renderPeople() {
+  const body = $('peopleBody'); body.innerHTML = '';
+  state.people.forEach((p, i) => {
+    const tr = el('tr');
+    const td1 = el('td'); td1.append(el('input', { type: 'text', value: p.name, 'data-list': 'people', 'data-i': i, 'data-k': 'name' }));
+    const td2 = el('td'); td2.append(el('input', { type: 'number', step: '0.01', min: '0', max: '100', value: p.pct, 'data-list': 'people', 'data-i': i, 'data-k': 'pct' }));
+    const td3 = el('td', { class: 'center' }); td3.append(el('input', { type: 'checkbox', checked: !!p.services, 'data-list': 'people', 'data-i': i, 'data-k': 'services' }));
+    const td4 = el('td', { class: 'center' }); td4.append(el('button', { class: 'icon', title: 'Quitar', 'data-del': 'people', 'data-i': i }, '✕'));
+    tr.append(td1, td2, td3, td4); body.append(tr);
+  });
+}
+
+function renderResults() {
+  const c = compute();
+  const label = monthLabel(state.month);
+  $('resultTitle').textContent = 'Resultado' + (label ? ' — ' + label : '');
+  $('servTotal').textContent = fmt(c.servTotal);
+
+  const warn = [];
+  if (Math.abs(c.pctSum - 100) > 0.001) warn.push(`Los porcentajes del alquiler suman ${c.pctSum} % (deberían sumar 100 %).`);
+  $('pctWarn').textContent = warn.join(' ');
+
+  $('servNote').textContent = c.n
+    ? `Servicios: ${fmt(c.servTotal)} ÷ ${c.n} personas = ${fmt(c.servShare)} cada uno (la ${c.n === 4 ? 'cuarta' : '1/' + c.n} parte).`
+    : 'Nadie tiene marcado "Paga servicios".';
+
+  const body = $('resultBody'); body.innerHTML = '';
+  c.rows.forEach((r, i) => {
+    const tr = el('tr');
+    tr.append(el('td', {}, r.name || '(sin nombre)'), el('td', { class: 'num' }, fmt(r.alq)), el('td', { class: 'num' }, fmt(r.ser)), el('td', { class: 'num' }, fmt(r.total)));
+    const td = el('td', { class: 'center' });
+    td.append(el('input', { type: 'checkbox', checked: !!r.paid, 'data-list': 'people', 'data-i': i, 'data-k': 'paid' }));
+    tr.append(td); body.append(tr);
+  });
+  const foot = $('resultFoot'); foot.innerHTML = '';
+  const ft = el('tr', { class: 'total-row' });
+  ft.append(el('td', {}, 'Total'), el('td', { class: 'num' }, fmt(c.sumAlq)), el('td', { class: 'num' }, fmt(c.sumSer)), el('td', { class: 'num' }, fmt(c.grand)), el('td'));
+  foot.append(ft);
+
+  const cards = $('cards'); cards.innerHTML = '';
+  const mesCorto = label ? label.split(' ')[0].toLowerCase() : '';
+  c.rows.forEach(r => {
+    if (r.total <= 0) return;
+    const card = el('div', { class: 'card' + (r.paid ? ' paid' : '') });
+    card.append(el('h3', {}, (r.name || '').toUpperCase()));
+    const t = el('table');
+    const addRow = (a, b, cls) => { const tr = el('tr', cls ? { class: cls } : {}); tr.append(el('td', {}, a), el('td', { class: 'num' }, b)); t.append(tr); };
+    if (r.alq > 0) addRow(`Alquiler ${mesCorto}`.trim(), fmtExcel(r.alq));
+    if (r.ser > 0) addRow(`Servicios ${mesCorto} (1/${c.n})`.replace('  ', ' '), fmtExcel(r.ser));
+    addRow('TOTAL', fmtExcel(r.total), 'total-row');
+    card.append(t);
+    const foot = el('div', { class: 'foot' });
+    foot.append(el('span', { class: 'badge' + (r.paid ? '' : ' pend') }, r.paid ? 'Pagado' : 'Pendiente'));
+    const btn = el('button', { class: 'btn small' }, 'Copiar');
+    btn.addEventListener('click', () => copyText(personText(r, c, label), 'Resumen de ' + r.name + ' copiado'));
+    foot.append(btn); card.append(foot);
+    cards.append(card);
+  });
+
+  $('monthNote').textContent = hist[state.month] ? 'Este mes ya está en el historial. Al guardar se reemplaza.' : '';
+  save(LS_DRAFT, state);
+}
+
+function personText(r, c, label) {
+  const lines = [`${r.name} — ${label}`];
+  if (r.alq > 0) lines.push(`Alquiler: ${fmt(r.alq)} (${num(r.pct)} % de ${fmt(c.rent)})`);
+  if (r.ser > 0) lines.push(`Servicios: ${fmt(r.ser)} (${fmt(c.servTotal)} ÷ ${c.n})`);
+  lines.push(`Total: ${fmt(r.total)}`);
+  return lines.join('\n');
+}
+
+function copyText(text, msg) {
+  const done = () => toast(msg || 'Copiado');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const ta = el('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.append(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('No se pudo copiar'); }
+  ta.remove();
+}
+
+function renderHistory() {
+  const box = $('history'); box.innerHTML = '';
+  const months = Object.keys(hist).sort().reverse();
+  if (!months.length) { box.append(el('div', { class: 'empty' }, 'Todavía no hay meses guardados.')); return; }
+  const t = el('table');
+  const head = el('tr');
+  ['Mes', 'Alquiler', 'Servicios', 'Total', 'Pagaron', ''].forEach((h, i) => head.append(el('th', { class: i >= 1 && i <= 3 ? 'num' : (i === 4 ? 'center' : '') }, h)));
+  const thead = el('thead'); thead.append(head); t.append(thead);
+  const tb = el('tbody');
+  months.forEach(m => {
+    const s = hist[m];
+    const rent = num(s.rent);
+    const serv = s.services.reduce((a, x) => a + num(x.amount), 0);
+    const paid = s.people.filter(p => p.paid).length;
+    const tr = el('tr');
+    tr.append(el('td', {}, monthLabel(m)), el('td', { class: 'num' }, fmt(rent)), el('td', { class: 'num' }, fmt(serv)), el('td', { class: 'num' }, fmt(rent + serv)), el('td', { class: 'center' }, `${paid}/${s.people.length}`));
+    const td = el('td', { class: 'num' });
+    const open = el('button', { class: 'btn small' }, 'Abrir');
+    open.addEventListener('click', () => { state = clone(s); renderInputs(); renderResults(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast(monthLabel(m) + ' abierto'); });
+    const del = el('button', { class: 'icon', title: 'Borrar' }, '✕');
+    del.addEventListener('click', () => { if (confirm('¿Borrar ' + monthLabel(m) + ' del historial?')) { delete hist[m]; save(LS_HIST, hist); renderHistory(); renderResults(); } });
+    td.append(open, del); tr.append(td); tb.append(tr);
+  });
+  t.append(tb); box.append(t);
+}
+
+// Edición de campos
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'month') { state.month = t.value; renderResults(); return; }
+  if (t.id === 'rent') { state.rent = t.value; renderResults(); return; }
+  const list = t.dataset.list; if (!list) return;
+  const item = state[list][+t.dataset.i]; const k = t.dataset.k;
+  item[k] = t.type === 'checkbox' ? t.checked : t.value;
+  renderResults();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.type === 'checkbox' && t.dataset.k === 'paid') renderPeople();
+  if (t.type === 'checkbox' && t.dataset.k === 'paid' && hist[state.month]) { hist[state.month] = clone(state); save(LS_HIST, hist); renderHistory(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  state[b.dataset.del].splice(+b.dataset.i, 1);
+  b.dataset.del === 'services' ? renderServices() : renderPeople();
+  renderResults();
+});
+
+$('addService').addEventListener('click', () => { state.services.push({ name: '', amount: '' }); renderServices(); renderResults(); $('servicesBody').lastChild.querySelector('input').focus(); });
+$('addPerson').addEventListener('click', () => { state.people.push({ name: '', pct: 0, services: true, paid: false }); renderPeople(); renderResults(); $('peopleBody').lastChild.querySelector('input').focus(); });
+
+$('saveMonth').addEventListener('click', () => {
+  if (!state.month) { toast('Elige el mes primero'); return; }
+  hist[state.month] = clone(state);
+  if (save(LS_HIST, hist)) toast(monthLabel(state.month) + ' guardado'); else toast('No se pudo guardar en este navegador');
+  renderHistory(); renderResults();
+});
+
+$('newMonth').addEventListener('click', () => {
+  if (state.month && !hist[state.month] && !confirm('Este mes no está guardado en el historial. ¿Empezar el siguiente de todas formas?')) return;
+  state = {
+    month: state.month ? nextMonth(state.month) : thisMonth(),
+    rent: state.rent,
+    people: state.people.map(p => ({ ...p, paid: false })),
+    services: state.services.map(s => ({ name: s.name, amount: '' }))
+  };
+  renderInputs(); renderResults(); toast('Nuevo mes: ' + monthLabel(state.month));
+});
+
+$('copyExcel').addEventListener('click', () => {
+  const c = compute();
+  const lines = [['Persona', 'Alquiler', 'Servicios', 'Total', 'Pagado'].join('\t')];
+  c.rows.forEach(r => lines.push([r.name, fmtExcel(r.alq), fmtExcel(r.ser), fmtExcel(r.total), r.paid ? 'Sí' : 'No'].join('\t')));
+  lines.push(['TOTAL', fmtExcel(c.sumAlq), fmtExcel(c.sumSer), fmtExcel(c.grand), ''].join('\t'));
+  copyText(lines.join('\n'), 'Tabla copiada: pégala en Excel');
+});
+
+$('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ historial: hist, actual: state }, null, 2)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: 'alquiler-respaldo-' + thisMonth() + '.json' });
+  document.body.append(a); a.click(); a.remove();
+});
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const data = JSON.parse(rd.result);
+      const h = data.historial || data;
+      let n = 0;
+      for (const [m, s] of Object.entries(h)) { if (s && s.people && s.services) { hist[m] = s; n++; } }
+      save(LS_HIST, hist); renderHistory(); renderResults();
+      toast(n + ' mes(es) importado(s)');
+    } catch (err) { toast('El archivo no es un respaldo válido'); }
+    e.target.value = '';
+  };
+  rd.readAsText(f);
+});
+
+renderInputs();
+renderResults();
+renderHistory();
+</script>
+</body>
+</html>
