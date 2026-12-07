@@ -128,8 +128,10 @@ const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
-const fmt = n => 'S/ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtExcel = n => (Number(n) || 0).toFixed(2).replace('.', ',');
+const r4 = n => Math.round((n + Number.EPSILON) * 10000) / 10000;
+// Hasta 4 decimales para mostrar los céntimos tal cual (p. ej. 89,90 ÷ 4 = 22,475); mínimo 2.
+const fmt = n => 'S/ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const fmtExcel = n => (Number(n) || 0).toFixed(4).replace(/0{1,2}$/, '').replace('.', ',');
 
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -169,12 +171,12 @@ function compute() {
   const rent = num(state.rent);
   const servTotal = r2(state.services.reduce((a, s) => a + num(s.amount), 0));
   const n = state.people.filter(p => p.services).length;
-  const servShare = n ? r2(servTotal / n) : 0;
+  const servShare = n ? r4(servTotal / n) : 0; // sin redondear a céntimos: la suma de las partes da el total exacto
   const pctSum = r2(state.people.reduce((a, p) => a + num(p.pct), 0));
   const rows = state.people.map(p => {
     const alq = r2(rent * num(p.pct) / 100);
     const ser = p.services ? servShare : 0;
-    return { ...p, alq, ser, total: r2(alq + ser) };
+    return { ...p, alq, ser, total: r4(alq + ser) };
   });
   const sum = k => r2(rows.reduce((a, r) => a + r[k], 0));
   return { rent, servTotal, n, servShare, pctSum, rows, sumAlq: sum('alq'), sumSer: sum('ser'), grand: sum('total') };
@@ -355,7 +357,8 @@ $('newMonth').addEventListener('click', () => {
     month: state.month ? nextMonth(state.month) : thisMonth(),
     rent: state.rent,
     people: state.people.map(p => ({ ...p, paid: false })),
-    services: state.services.map(s => ({ name: s.name, amount: '' }))
+    // Internet suele ser fijo: se conserva su monto; el resto queda en blanco.
+    services: state.services.map(s => ({ name: s.name, amount: /internet/i.test(s.name) ? s.amount : '' }))
   };
   renderInputs(); renderResults(); toast('Nuevo mes: ' + monthLabel(state.month));
 });
